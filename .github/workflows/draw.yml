@@ -1,0 +1,47 @@
+name: Draw rachitgupta
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/draw.yml']
+permissions:
+  contents: write
+jobs:
+  draw:
+    if: github.repository == 'rchtgpt/contribution-art'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Draw 96 pixels once
+        run: |
+          git config user.name 'Rachit Gupta'
+          git config user.email '44428198+rchtgpt@users.noreply.github.com'
+          if git log --grep='^Pixel art' --format=%s -1 | grep -q .; then exit 0; fi
+          python3 - <<'PY'
+          from datetime import date, timedelta
+          import subprocess, os
+          font = {
+              'r': '... ... #.# ##. #.. #.. ...',
+              'a': '.... .... .### #..# #..# .### ....',
+              'c': '... ... .## #.. #.. .## ...',
+              'h': '#... #... ###. #..# #..# #..# ....',
+              'i': '# . # # # # .',
+              't': '... .#. ### .#. .#. .## ...',
+              'g': '.... .... .### #..# .### ...# ###.',
+              'u': '.... .... #..# #..# #..# .### ....',
+              'p': '.... .... ###. #..# #..# ###. #...',
+          }
+          rows = ['.'.join(font[c].split()[y] for c in 'rachitgupta') for y in range(7)]
+          start = date(2026, 1, 25)
+          assert start.weekday() == 6 and len(rows[0]) == 47
+          for x, col in enumerate(zip(*rows)):
+              for y, cell in enumerate(col):
+                  if cell == '#':
+                      day = start + timedelta(days=7*x+y)
+                      stamp = day.isoformat() + 'T12:00:00Z'
+                      subprocess.run(['git','commit','-q','--allow-empty','-m',f'Pixel art · {day}'],
+                                     env=dict(os.environ, GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp), check=True)
+          PY
+          test "$(git rev-list --count HEAD ^$GITHUB_SHA)" = 96
+          git push origin HEAD:main
