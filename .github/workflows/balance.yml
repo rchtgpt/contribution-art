@@ -1,0 +1,45 @@
+name: Balance first-half lettering
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/balance.yml']
+permissions:
+  contents: write
+jobs:
+  glow:
+    if: github.repository == 'rchtgpt/contribution-art'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add a bright foreground and a soft diagonal shadow once
+        run: |
+          git config user.name 'Rachit Gupta'
+          git config user.email '44428198+rchtgpt@users.noreply.github.com'
+          python3 - <<'PY'
+          from datetime import date, timedelta
+          import os, subprocess
+          def git(*args, **kwargs):
+              return subprocess.check_output(['git', *args], text=True, **kwargs).strip()
+          if git('log', '-1', '--grep=^Calendar balance', '--format=%s'):
+              raise SystemExit(0)
+          ink = {date.fromisoformat(d) for d in git('log', '--grep=^Pixel art', '--format=%as').splitlines()}
+          assert len(ink) == 96 and min(ink) == date(2026,1,27) and max(ink) == date(2026,12,18)
+          shadow = sorted({d + timedelta(days=8) for d in ink if d.weekday() != 5 and d <= date(2026,12,11)} - ink)
+          # The live calendar credited only July 18 onward, including 8 strokes on July 18.
+          cutoff = date(2026,7,18)
+          counts = {d: 20 for d in ink if d < cutoff}
+          counts[cutoff] = 12
+          counts.update({d: 1 for d in shadow if d < cutoff})
+          assert sum(counts.values()) == 989
+          tree = git('rev-parse', 'HEAD^{tree}')
+          tip = git('rev-parse', 'HEAD')
+          for day, count in sorted(counts.items()):
+              for i in range(count):
+                  stamp = f'{day}T12:02:{i:02d}Z'
+                  env = dict(os.environ, GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
+                  tip = git('commit-tree', tree, '-p', tip, '-m', f'Calendar balance · {day} · {i+1}/{count}', env=env)
+          assert git('rev-list', '--count', 'HEAD..' + tip) == '989'
+          subprocess.run(['git', 'push', 'origin', tip + ':refs/heads/main'], check=True)
+          PY
